@@ -76,7 +76,7 @@ class SettingsTest(unittest.TestCase):
           assert(t.home_dir == "/mnt/us/Books" and t.auto_suspend_timeout_seconds == 900)
           assert(t.bookorbit.settings_version == 1)
         ''')
-        self.assert_lua(self.target / "settings/tailscale.lua", "assert(t.force_userspace and t.auto_http_proxy)")
+        self.assert_lua(self.target / "settings/tailscale.lua", "assert(t.force_userspace and t.auto_http_proxy == nil)")
         mtimes = {p: p.stat().st_mtime_ns for p in self.target.rglob("*") if p.is_file()}
         self.assertIsNone(install.install(self.target, backup_root=backups, settings_profile="kindle"))
         self.assertEqual(mtimes, {p: p.stat().st_mtime_ns for p in self.target.rglob("*") if p.is_file()})

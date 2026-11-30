@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("installer", ROOT / "scripts/install.py")
@@ -119,6 +120,24 @@ class InstallTest(unittest.TestCase):
             installer.install(device, backup_root=root / "backups")
             self.assertTrue((device / "plugins/tailscale.koplugin/main.lua").exists())
             self.assertFalse((device / "settings/tailscale.lua").exists())
+
+    def test_reject_stale_tailscale_checkout_without_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            device = root / "reader"
+            (device / "plugins").mkdir(parents=True)
+            git_output = subprocess.check_output
+
+            def stale_checkout(command, **kwargs):
+                if command[-2:] == ["rev-parse", "HEAD"]:
+                    return "114917c44c0d23455ff0e1423f48631824df9e19\n"
+                return git_output(command, **kwargs)
+
+            with patch.object(installer.subprocess, "check_output", side_effect=stale_checkout):
+                with self.assertRaisesRegex(ValueError, "Tailscale checkout differs from the repo pin"):
+                    installer.install(device, backup_root=root / "backups")
+            self.assertFalse((root / "backups").exists())
+            self.assertEqual(list((device / "plugins").iterdir()), [])
 
     def test_reject_invalid_target_without_writes(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -11,6 +11,7 @@ Requires Git and Python 3.9+. Install KOReader separately first, quit it before
 changing files, and mount the device's storage on your computer.
 
 ```sh
+git submodule sync -- koreader-tailscale
 git submodule update --init --recursive
 python3 scripts/install.py /Volumes/Kindle/koreader --userspace-proxy
 ```
@@ -30,12 +31,12 @@ creates no backup. Changed files are repaired; unrelated files are not removed.
 Shell launchers must have an executable bit; other permissions are not enforced
 because mounted FAT storage does not preserve ordinary Unix permissions.
 
-"Up to date" means matching the checked-out plugin revision and this repo's
-managed files, not the latest online release. Installation never fetches, pulls,
-upgrades KOReader, or downloads Tailscale binaries. Update the submodule
-deliberately using the workflow below. By default existing settings remain
-user-owned: `--userspace-proxy` only seeds missing settings. The separate
-`--settings-profile` option below explicitly manages selected preferences.
+The installer checks the Tailscale checkout against this repo's recorded pin
+before comparing any managed files. It works offline and leaves KOReader and
+Tailscale binary upgrades to their respective update workflows. Update the plugin
+pin using the workflow below. `--userspace-proxy` seeds Tailscale settings on
+first install. Use `--settings-profile` to manage selected preferences on an
+existing install.
 
 Pass any mounted KOReader directory containing `plugins/`; nothing in the
 installer hardcodes Kindle paths. For Kobo, this is typically the mounted
@@ -45,12 +46,12 @@ of using either settings option. This script operates on locally accessible file
 not SSH or MTP destinations.
 
 `--userspace-proxy` seeds the optional profile only when `settings/tailscale.lua`
-does not exist. It forces userspace networking and automatically manages
-KOReader's HTTP proxy. My Kindle PW5 needed this because kernel TUN behaved
-incorrectly; omit the flag on devices that do not need it. This seed-only option
-does not overwrite existing settings; enable those options in the plugin menu
-or opt into the curated Kindle settings profile if needed.
-Wi-Fi remains independent; the old combined network-stack toggle is not installed.
+does not exist. It forces userspace networking for devices such as my Kindle PW5,
+where kernel TUN is unreliable. Enable userspace mode in the plugin menu or use
+the curated Kindle settings profile to configure an existing installation.
+With Tailscale plugin 1.5.0, configure KOReader's userspace HTTP proxy explicitly
+under **Settings → Network → Proxy** using `http://127.0.0.1:1056`. The installer
+preserves existing proxy settings.
 
 When changes are needed, the installer backs up the existing plugin, its settings,
 and `settings.reader.lua` under `.local/backups/` before overlaying code.
@@ -185,7 +186,7 @@ device's entire `settings.reader.lua`:
   no font is bundled here.
 - `profiles/koreader/kindle/`: layers on the shared profile with touch gestures,
   frontlight actions, a 15-minute suspend timeout, `/mnt/us/Books` paths, and
-  Tailscale userspace/automatic proxy settings. Bottom-left hold toggles the
+  Tailscale userspace mode. Bottom-left hold toggles the
   supported Tailscale VPN action; bottom-right hold in the reader syncs BookOrbit.
 
 Requires **host LuaJIT**, in addition to Python/Git (`brew install luajit` on
@@ -202,9 +203,9 @@ Use `--settings-profile shared` for another KOReader device with its settings
 stored under the supplied KOReader directory. Profiles are explicit: neither
 `--kindle` nor ordinary plugin installation opts you into preference management.
 Add `--bookorbit` after fetching its pin if you also want its plugin code updated.
-The Kindle settings profile replaces the need for the seed-only
-`--userspace-proxy` flag: it manages those two Tailscale preferences even in an
-existing settings file. It leaves the live global HTTP proxy to the plugin.
+The Kindle settings profile enables Tailscale userspace mode even in an existing
+settings file, so it also covers `--userspace-proxy`. Set the HTTP proxy in
+KOReader as described above.
 
 Profile files mirror their destinations and contain `set` tables (merge only
 listed leaves), optional `seed` tables (fill only missing leaves), and optional
@@ -269,22 +270,20 @@ See also [KOReader's Kindle launcher source](https://github.com/koreader/koreade
 
 ## Plugin version
 
-`koreader-tailscale/` is a submodule of
-[my fork](https://github.com/jfmyers9/koreader-tailscale), based on
-[upstream](https://github.com/victoria-riley-barnett/koreader-tailscale).
-The parent repo's gitlink pins the plugin revision, rather than following a
-moving branch. This does not yet pin KOReader itself or the downloaded Tailscale
-binaries, nor reproduce every KOReader setting or other installed plugin.
+The `koreader-tailscale/` submodule pins the
+[upstream 1.5.0 release](https://github.com/victoria-riley-barnett/koreader-tailscale/releases/tag/v1.5.0).
+The repo pin covers plugin code. The plugin's on-device installer supplies the
+Tailscale binaries.
 
 To update deliberately (review changes before pushing or installing):
 
 ```sh
-git -C koreader-tailscale fetch https://github.com/victoria-riley-barnett/koreader-tailscale.git main
-git -C koreader-tailscale switch main
-git -C koreader-tailscale merge --ff-only FETCH_HEAD
-python3 -m unittest discover -s tests
-git -C koreader-tailscale push origin main
+git submodule sync -- koreader-tailscale
+# Replace v1.5.0 with the release tag you want to pin.
+git -C koreader-tailscale fetch origin refs/tags/v1.5.0
+git -C koreader-tailscale switch --detach 'FETCH_HEAD^{commit}'
 git add koreader-tailscale
+python3 -m unittest discover -s tests
 # Commit the updated pin with your other intended setup changes.
 ```
 

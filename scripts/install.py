@@ -35,6 +35,13 @@ def install(target, userspace_proxy=False, backup_root=None, kindle=False, check
     revision = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
     ).strip()
+    pinned_revision = subprocess.check_output(
+        ["git", "-C", str(ROOT), "rev-parse", "--verify", f":{source.name}"], text=True
+    ).strip()
+    if revision != pinned_revision:
+        raise ValueError("Tailscale checkout differs from the repo pin. Run "
+                         "git submodule sync -- koreader-tailscale, then "
+                         "git submodule update --init --checkout -- koreader-tailscale")
     if subprocess.check_output(
         ["git", "-C", str(source), "status", "--porcelain"], text=True
     ).strip():
@@ -153,7 +160,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("koreader_dir", type=Path, help="Mounted KOReader directory")
     parser.add_argument("--userspace-proxy", action="store_true",
-                        help="Seed userspace/proxy settings only if no settings exist")
+                        help="Seed Tailscale userspace mode on first install. Configure the HTTP proxy in KOReader.")
     parser.add_argument("--kindle", action="store_true",
                         help="Also install the KMC scriptlet; with --fonts, rely on system Bookerly")
     parser.add_argument("--bookorbit", action="store_true",
